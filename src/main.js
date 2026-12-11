@@ -3,7 +3,11 @@ import './style.css';
 
 const mount=document.querySelector('#viewport'),status=document.querySelector('#status');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xc8d3c4);
-const camera=new THREE.OrthographicCamera(-90,90,90,-90,.1,1200);camera.position.set(0,360,0);camera.up.set(0,0,-1);camera.lookAt(0,0,0);
+const camera=new THREE.OrthographicCamera(-90,90,90,-90,.1,1600);
+// 2.5D action-RPG camera: elevated behind the player, not a vertical top-down map.
+const CAMERA_HEIGHT=190,CAMERA_BACK=235;
+const cameraTarget=new THREE.Vector3(0,0,0);
+camera.position.set(0,CAMERA_HEIGHT,CAMERA_BACK);camera.up.set(0,1,0);camera.lookAt(cameraTarget);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=true;mount.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xffffff,0x77816e,2.2));
@@ -21,7 +25,7 @@ let currentDistrict='thai-prakan';
 let houseNumber=1;
 function belongsToDistrict(o,id=currentDistrict){const d=districts[id];return o.position.x>=d.minX&&o.position.x<=d.maxX}
 function clampToDistrict(x,z,id=currentDistrict){const d=districts[id];return {x:Math.max(d.minX+3,Math.min(d.maxX-3,x)),z:Math.max(-300,Math.min(300,z))}}
-function focusDistrict(id){const d=districts[id];camera.position.set(d.centerX,360,0);camera.up.set(0,0,-1);camera.lookAt(d.centerX,0,0);zoom=1;camera.zoom=1;camera.updateProjectionMatrix()}
+function focusDistrict(id){const d=districts[id];cameraTarget.set(d.centerX,0,0);camera.position.set(d.centerX,CAMERA_HEIGHT,CAMERA_BACK);camera.up.set(0,1,0);camera.lookAt(cameraTarget);zoom=1;camera.zoom=1;camera.updateProjectionMatrix()}
 function setDistrict(id){if(!districts[id])return;currentDistrict=id;selected=null;drag=null;document.querySelectorAll('[data-district]').forEach(b=>b.classList.toggle('active',b.dataset.district===id));document.querySelector('#district-hint').textContent='กำลังแก้ไข: '+districts[id].label;focusDistrict(id);status.textContent='เลือกพื้นที่ '+districts[id].label+' · อำเภอเคหะบางพลี';}
 function add(mesh,type,label=''){mesh.userData={type,label};mesh.castShadow=true;mesh.receiveShadow=true;city.add(mesh);objects.push(mesh);return mesh}
 function slab(x,z,w,d,y,h,material,type='prop',label=''){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y+h/2,z);return add(m,type,label)}
@@ -231,19 +235,19 @@ document.querySelector('#duplicate').onclick=()=>{
  copy.userData={...selected.userData};city.add(copy);objects.push(copy);selected=copy;status.textContent='คัดลอกวัตถุแล้ว';
 };
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
-renderer.domElement.addEventListener('pointerdown',e=>{if(e.button===2){pan={x:e.clientX,y:e.clientY,cx:camera.position.x,cz:camera.position.z};return}const p=groundPoint(e);if(!p)return;
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.button===2){pan={x:e.clientX,y:e.clientY,tx:cameraTarget.x,tz:cameraTarget.z};return}const p=groundPoint(e);if(!p)return;
  if(activeTool!=='select'){placeObject(activeTool,Math.round(p.x/2)*2,Math.round(p.z/2)*2);return}
  ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects(city.children,true);selected=hits.length?hits[0].object:null;
  while(selected&&!selected.userData.type)selected=selected.parent;
  if(selected){let root=selected;while(root.parent&&root.parent!==city)root=root.parent;selected=root;if(!belongsToDistrict(selected)){selected=null;status.textContent='วัตถุอยู่นอกเขตเมืองที่กำลังแก้ไข';return}drag={x:p.x-selected.position.x,z:p.z-selected.position.z};status.textContent='เลือก: '+(selected.userData.label||selected.userData.type)}
 });
-renderer.domElement.addEventListener('pointermove',e=>{if(pan){const k=1/zoom;camera.position.x=pan.cx-(e.clientX-pan.x)*k*.8;camera.position.z=pan.cz+(e.clientY-pan.y)*k*.8;camera.up.set(0,0,-1);camera.lookAt(camera.position.x,0,camera.position.z);return}if(drag&&selected){const p=groundPoint(e);if(p){const q=clampToDistrict(Math.round((p.x-drag.x)/2)*2,Math.round((p.z-drag.z)/2)*2);selected.position.set(q.x,selected.position.y,q.z)}}});
+renderer.domElement.addEventListener('pointermove',e=>{if(pan){const k=1/zoom;cameraTarget.set(pan.tx-(e.clientX-pan.x)*k*.8,0,pan.tz+(e.clientY-pan.y)*k*.8);camera.position.set(cameraTarget.x,CAMERA_HEIGHT,cameraTarget.z+CAMERA_BACK);camera.up.set(0,1,0);camera.lookAt(cameraTarget);return}if(drag&&selected){const p=groundPoint(e);if(p){const q=clampToDistrict(Math.round((p.x-drag.x)/2)*2,Math.round((p.z-drag.z)/2)*2);selected.position.set(q.x,selected.position.y,q.z)}}});
 addEventListener('pointerup',()=>{pan=null;drag=null});
 renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
 renderer.domElement.addEventListener('wheel',e=>{zoom=Math.max(.35,Math.min(2.8,zoom*Math.exp(-e.deltaY*.001)));camera.zoom=zoom;camera.updateProjectionMatrix()},{passive:true});
 document.querySelector('#zoom-in').onclick=()=>{zoom=Math.min(2.8,zoom*1.2);camera.zoom=zoom;camera.updateProjectionMatrix()};
 document.querySelector('#zoom-out').onclick=()=>{zoom=Math.max(.35,zoom/1.2);camera.zoom=zoom;camera.updateProjectionMatrix()};
-document.querySelector('#home-view').onclick=()=>{camera.position.set(0,360,0);camera.up.set(0,0,-1);camera.lookAt(0,0,0);zoom=1;camera.zoom=1;camera.updateProjectionMatrix()};
+document.querySelector('#home-view').onclick=()=>{cameraTarget.set(0,0,0);camera.position.set(0,CAMERA_HEIGHT,CAMERA_BACK);camera.up.set(0,1,0);camera.lookAt(cameraTarget);zoom=1;camera.zoom=1;camera.updateProjectionMatrix()};
 document.querySelector('#save').onclick=()=>{
  const transforms=objects.map((o,index)=>({index,p:o.position.toArray(),r:o.rotation.toArray(),s:o.scale.toArray()})).filter(t=>belongsToDistrict(objects[t.index]));
  const snapshot={version:4,city:'KHAHA BANGPHIL CITY',district:'อำเภอเคหะบางพลี',subcity:currentDistrict,subcityName:districts[currentDistrict].label,transforms};
