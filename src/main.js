@@ -181,11 +181,45 @@ for(let x=-255;x<=255;x+=55){for(const z of [-245,245]){const g=new THREE.Group(
 sign(0,285,'KHAHA BANGPHIL CITY · อำเภอเคหะบางพลี','#fff','#153c48',2.1);
 const spirit=new THREE.Group();scene.add(spirit);const torso=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.8,4,8),mat('#1aa7a2'));torso.position.y=2;spirit.add(torso);const head=new THREE.Mesh(new THREE.SphereGeometry(1.2,12,10),mat('#efc6a2'));head.position.y=4.8;spirit.add(head);spirit.position.set(0,0,0);
 const keys=new Set();addEventListener('keydown',e=>keys.add(e.key.toLowerCase()));addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+addEventListener('keydown',e=>{if(e.key==='Delete'||e.key==='Backspace')removeSelected();if(e.key.toLowerCase()==='r'&&selected)selected.rotation.y+=Math.PI/12;});
 const ray=new THREE.Raycaster(),pointer=new THREE.Vector2(),groundPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
 function groundPoint(e){const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);const p=new THREE.Vector3();return ray.ray.intersectPlane(groundPlane,p)?p:null}
-function setTool(t){activeTool=t;document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));status.textContent='เครื่องมือ: '+t}
+function setTool(t){activeTool=t;selected=null;document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));status.textContent='เครื่องมือ: '+t}
+function placeObject(type,x,z){
+ let o;
+ if(type==='road')o=flat(x,z,34,10,M.road,'road','ถนนใหม่');
+ else if(type==='house')o=house(x,z,11,9);
+ else if(type==='building')o=building(x,z,16,13,'อาคารใหม่',M.wall,M.roof,'building');
+ else if(type==='tree')o=tree(x,z);
+ else if(type==='bush')o=tree(x,z,true);
+ else if(type==='vendor')o=vendor(x,z);
+ else if(type==='park')o=park(x,z,28,24);
+ else if(type==='lamp'){
+   const g=new THREE.Group();g.position.set(x,0,z);
+   const p=new THREE.Mesh(new THREE.CylinderGeometry(.2,.28,6,8),M.dark);p.position.y=3;g.add(p);
+   const head=new THREE.Mesh(new THREE.SphereGeometry(.8,10,8),mat('#ffe6a0'));head.position.y=6.2;g.add(head);
+   o=add(g,'streetlight','ไฟถนน');
+ }
+ if(o){o.position.x=x;o.position.z=z;selected=o;status.textContent='วาง '+(o.userData.label||type)+' แล้ว';}
+ return o;
+}
+function removeSelected(){
+ if(!selected)return;const i=objects.indexOf(selected);if(i>=0)objects.splice(i,1);
+ city.remove(selected);selected=null;status.textContent='ลบวัตถุแล้ว';
+}
+document.querySelector('#rotate').onclick=()=>{if(selected){selected.rotation.y+=Math.PI/12;status.textContent='หมุนวัตถุ 15° แล้ว'}};
+document.querySelector('#delete').onclick=removeSelected;
+document.querySelector('#duplicate').onclick=()=>{
+ if(!selected)return;const copy=selected.clone(true);copy.position.x+=8;copy.position.z+=8;
+ copy.userData={...selected.userData};city.add(copy);objects.push(copy);selected=copy;status.textContent='คัดลอกวัตถุแล้ว';
+};
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
-renderer.domElement.addEventListener('pointerdown',e=>{if(e.button===2){pan={x:e.clientX,y:e.clientY,cx:camera.position.x,cz:camera.position.z};return}const p=groundPoint(e);if(!p)return;if(activeTool==='select'){ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects(city.children,true);selected=hits.length?hits[0].object:null;while(selected&&!selected.userData.type)selected=selected.parent;if(selected){let root=selected;while(root.parent&&root.parent!==city)root=root.parent;selected=root;drag={x:p.x-selected.position.x,z:p.z-selected.position.z}}}});
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.button===2){pan={x:e.clientX,y:e.clientY,cx:camera.position.x,cz:camera.position.z};return}const p=groundPoint(e);if(!p)return;
+ if(activeTool!=='select'){placeObject(activeTool,Math.round(p.x/2)*2,Math.round(p.z/2)*2);return}
+ ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects(city.children,true);selected=hits.length?hits[0].object:null;
+ while(selected&&!selected.userData.type)selected=selected.parent;
+ if(selected){let root=selected;while(root.parent&&root.parent!==city)root=root.parent;selected=root;drag={x:p.x-selected.position.x,z:p.z-selected.position.z};status.textContent='เลือก: '+(selected.userData.label||selected.userData.type)}
+});
 renderer.domElement.addEventListener('pointermove',e=>{if(pan){const k=1/zoom;camera.position.x=pan.cx-(e.clientX-pan.x)*k*.8;camera.position.z=pan.cz+(e.clientY-pan.y)*k*.8;camera.up.set(0,0,-1);camera.lookAt(camera.position.x,0,camera.position.z);return}if(drag&&selected){const p=groundPoint(e);if(p)selected.position.set(Math.round((p.x-drag.x)/2)*2,selected.position.y,Math.round((p.z-drag.z)/2)*2)}});
 addEventListener('pointerup',()=>{pan=null;drag=null});
 renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
