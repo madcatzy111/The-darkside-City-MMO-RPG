@@ -195,7 +195,22 @@ for(let x=-260;x<=260;x+=35){extinguisher(x,-7);billboard(x+9,5,'โปรโม
 for(let x=-245;x<=245;x+=35){for(const z of [-196,196]){tree(x,z,true);}}
 for(let x=-255;x<=255;x+=55){for(const z of [-245,245]){const g=new THREE.Group();g.position.set(x,0,z);const pole=new THREE.Mesh(new THREE.CylinderGeometry(.18,.22,5,8),M.dark);pole.position.y=2.5;g.add(pole);const head=new THREE.Mesh(new THREE.SphereGeometry(.7,8,8),mat('#ffe7a0'));head.position.y=5;g.add(head);add(g,'streetlight','ไฟถนน')}}
 sign(0,285,'KHAHA BANGPHIL CITY · อำเภอเคหะบางพลี','#fff','#153c48',2.1);
-const spirit=new THREE.Group();scene.add(spirit);const torso=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.8,4,8),mat('#1aa7a2'));torso.position.y=2;spirit.add(torso);const head=new THREE.Mesh(new THREE.SphereGeometry(1.2,12,10),mat('#efc6a2'));head.position.y=4.8;spirit.add(head);spirit.position.set(0,0,0);
+// Playable low-poly avatar: head, torso, arms and legs with walk-cycle pivots.
+const spirit=new THREE.Group();scene.add(spirit);
+const skin=mat('#e8b995'),shirt=mat('#16a6a0'),pants=mat('#263b62'),shoe=mat('#252a30');
+const torso=new THREE.Mesh(new THREE.BoxGeometry(3.2,4.1,1.8),shirt);torso.position.y=4.3;spirit.add(torso);
+const head=new THREE.Mesh(new THREE.SphereGeometry(1.25,10,8),skin);head.position.set(0,7.35,0);spirit.add(head);
+const hair=new THREE.Mesh(new THREE.SphereGeometry(1.28,10,6,0,Math.PI*2,0,Math.PI*.55),mat('#292321'));hair.position.set(0,7.75,0);spirit.add(hair);
+const limb=(w,h,d,material)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+const arms=[],legs=[];
+for(const side of [-1,1]){const a=new THREE.Group();a.position.set(side*2,5.8,0);const am=limb(1,3.1,1,skin);am.position.y=-1.35;a.add(am);spirit.add(a);arms.push(a);
+const l=new THREE.Group();l.position.set(side*.85,2.35,0);const lm=limb(1.15,3.2,1.35,pants);lm.position.y=-1.35;l.add(lm);const foot=limb(1.25,.65,2,shoe);foot.position.set(0,-2.85,-.35);l.add(foot);spirit.add(l);legs.push(l)}
+spirit.position.set(0,0,0);spirit.rotation.y=0;
+let walkPhase=0;
+function movePlayer(dt){let dx=0,dz=0;if(keys.has('w')||keys.has('arrowup'))dz-=1;if(keys.has('s')||keys.has('arrowdown'))dz+=1;if(keys.has('a')||keys.has('arrowleft'))dx-=1;if(keys.has('d')||keys.has('arrowright'))dx+=1;
+const moving=dx!==0||dz!==0;if(moving){const len=Math.hypot(dx,dz);dx/=len;dz/=len;const speed=34;spirit.position.x+=dx*speed*dt;spirit.position.z+=dz*speed*dt;spirit.rotation.y=Math.atan2(dx,dz);walkPhase+=dt*10}else walkPhase=0;
+arms.forEach((a,i)=>a.rotation.x=moving?Math.sin(walkPhase+(i*Math.PI))*0.55:0);legs.forEach((l,i)=>l.rotation.x=moving?Math.sin(walkPhase+(i*Math.PI))*0.65:0);
+}
 const keys=new Set();addEventListener('keydown',e=>keys.add(e.key.toLowerCase()));addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 addEventListener('keydown',e=>{if(e.key==='Delete'||e.key==='Backspace')removeSelected();if(e.key.toLowerCase()==='r'&&selected)selected.rotation.y+=Math.PI/12;});
 const ray=new THREE.Raycaster(),pointer=new THREE.Vector2(),groundPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
@@ -263,5 +278,10 @@ document.querySelectorAll('[data-district]').forEach(b=>b.onclick=()=>setDistric
 document.querySelector('#district').onclick=()=>{setDistrict(currentDistrict);status.textContent='อำเภอเคหะบางพลี · '+districts[currentDistrict].label+' · มี 3 เมืองย่อย'};
 function resize(){const w=mount.clientWidth,h=mount.clientHeight;camera.left=-90*w/Math.min(w,h);camera.right=90*w/Math.min(w,h);camera.top=90*h/Math.min(w,h);camera.bottom=-90*h/Math.min(w,h);camera.updateProjectionMatrix();renderer.setSize(w,h)}
 new ResizeObserver(resize).observe(mount);resize();
-let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;const speed=45*dt;if(keys.has('w'))spirit.position.z-=speed;if(keys.has('s'))spirit.position.z+=speed;if(keys.has('a'))spirit.position.x-=speed;if(keys.has('d'))spirit.position.x+=speed;renderer.render(scene,camera)}requestAnimationFrame(animate);
+let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;movePlayer(dt);
+// Keep the avatar near the lower screen edge and reveal the world ahead, Ragnarok/Ran-style.
+cameraTarget.set(spirit.position.x,0,spirit.position.z-38);
+camera.position.set(spirit.position.x,CAMERA_HEIGHT,spirit.position.z+CAMERA_BACK);
+camera.up.set(0,1,0);camera.lookAt(cameraTarget);
+renderer.render(scene,camera)}requestAnimationFrame(animate);
 setDistrict('thai-prakan');status.textContent='KHAHA BANGPHIL CITY · 1 อำเภอ · 3 เมืองย่อย · '+objects.length+' วัตถุเมือง · คลองและสะพาน';
