@@ -18,6 +18,7 @@ const districts={
  'lift-kaew':{label:'เมืองลิฟท์แก้ว',minX:70,maxX:280,centerX:175}
 };
 let currentDistrict='thai-prakan';
+let houseNumber=1;
 function belongsToDistrict(o,id=currentDistrict){const d=districts[id];return o.position.x>=d.minX&&o.position.x<=d.maxX}
 function clampToDistrict(x,z,id=currentDistrict){const d=districts[id];return {x:Math.max(d.minX+3,Math.min(d.maxX-3,x)),z:Math.max(-300,Math.min(300,z))}}
 function focusDistrict(id){const d=districts[id];camera.position.set(d.centerX,360,0);camera.up.set(0,0,-1);camera.lookAt(d.centerX,0,0);zoom=1;camera.zoom=1;camera.updateProjectionMatrix()}
@@ -197,7 +198,12 @@ function groundPoint(e){const r=renderer.domElement.getBoundingClientRect();poin
 function setTool(t){activeTool=t;selected=null;document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));status.textContent='เครื่องมือ: '+t}
 function placeObject(type,x,z){
  let o;
- if(type==='road')o=flat(x,z,34,10,M.road,'road','ถนนใหม่');
+ if(type==='road')o=roadH(z,x-18,x+18,10);
+ else if(type==='alley')o=roadH(z,x-13,x+13,6);
+ else if(type==='sidewalk')o=flat(x,z,28,3,M.side,'sidewalk','ฟุตบาทใหม่');
+ else if(type==='crosswalk'){for(let i=-4;i<=4;i++)flat(x+i*2,z,1.1,5,M.white,'crosswalk','ทางม้าลาย');o=objects[objects.length-1]}
+ else if(type==='extinguisher')o=extinguisher(x,z);
+ else if(type==='sign')o=sign(x,z,'ป้ายชุมชน');
  else if(type==='house')o=house(x,z,11,9);
  else if(type==='building')o=building(x,z,16,13,'อาคารใหม่',M.wall,M.roof,'building');
  else if(type==='tree')o=tree(x,z);
