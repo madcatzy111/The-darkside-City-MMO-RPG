@@ -3,11 +3,11 @@ import './style.css';
 
 const mount=document.querySelector('#viewport'),status=document.querySelector('#status');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xc8d3c4);
-// Third-person perspective camera for the playable city (not the map-editor top view).
-const camera=new THREE.PerspectiveCamera(55,1,.1,1800);
-const CAMERA_HEIGHT=34,CAMERA_BACK=40;
-const cameraTarget=new THREE.Vector3(0,4,-12);
-camera.position.set(0,CAMERA_HEIGHT,CAMERA_BACK);camera.up.set(0,1,0);camera.lookAt(cameraTarget);
+// Fixed-angle 2D MMORPG camera: orthographic overhead view, like classic sprite-based MMO towns.
+const VIEW_HEIGHT=190;
+const camera=new THREE.OrthographicCamera(-120,120,95,-95,.1,1800);
+const cameraTarget=new THREE.Vector3(0,0,0);
+camera.position.set(0,650,0);camera.up.set(0,0,-1);camera.lookAt(cameraTarget);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=true;mount.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xffffff,0x77816e,2.2));
@@ -195,92 +195,81 @@ for(let x=-260;x<=260;x+=35){extinguisher(x,-7);billboard(x+9,5,'โปรโม
 for(let x=-245;x<=245;x+=35){for(const z of [-196,196]){tree(x,z,true);}}
 for(let x=-255;x<=255;x+=55){for(const z of [-245,245]){const g=new THREE.Group();g.position.set(x,0,z);const pole=new THREE.Mesh(new THREE.CylinderGeometry(.18,.22,5,8),M.dark);pole.position.y=2.5;g.add(pole);const head=new THREE.Mesh(new THREE.SphereGeometry(.7,8,8),mat('#ffe7a0'));head.position.y=5;g.add(head);add(g,'streetlight','ไฟถนน')}}
 sign(0,285,'KHAHA BANGPHIL CITY · อำเภอเคหะบางพลี','#fff','#153c48',2.1);
-// Playable low-poly avatar: head, torso, arms and legs with walk-cycle pivots.
-const spirit=new THREE.Group();scene.add(spirit);
-const skin=mat('#e8b995'),shirt=mat('#16a6a0'),pants=mat('#263b62'),shoe=mat('#252a30');
-const torso=new THREE.Mesh(new THREE.BoxGeometry(3.2,4.1,1.8),shirt);torso.position.y=4.3;spirit.add(torso);
-const head=new THREE.Mesh(new THREE.SphereGeometry(1.25,10,8),skin);head.position.set(0,7.35,0);spirit.add(head);
-const hair=new THREE.Mesh(new THREE.SphereGeometry(1.28,10,6,0,Math.PI*2,0,Math.PI*.55),mat('#292321'));hair.position.set(0,7.75,0);spirit.add(hair);
-const limb=(w,h,d,material)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
-const arms=[],legs=[];
-for(const side of [-1,1]){const a=new THREE.Group();a.position.set(side*2,5.8,0);const am=limb(1,3.1,1,skin);am.position.y=-1.35;a.add(am);spirit.add(a);arms.push(a);
-const l=new THREE.Group();l.position.set(side*.85,2.35,0);const lm=limb(1.15,3.2,1.35,pants);lm.position.y=-1.35;l.add(lm);const foot=limb(1.25,.65,2,shoe);foot.position.set(0,-2.85,-.35);l.add(foot);spirit.add(l);legs.push(l)}
-spirit.position.set(0,0,0);spirit.rotation.y=0;
-let walkPhase=0;
-function movePlayer(dt){let dx=0,dz=0;if(keys.has('w')||keys.has('arrowup'))dz-=1;if(keys.has('s')||keys.has('arrowdown'))dz+=1;if(keys.has('a')||keys.has('arrowleft'))dx-=1;if(keys.has('d')||keys.has('arrowright'))dx+=1;
-const moving=dx!==0||dz!==0;if(moving){const len=Math.hypot(dx,dz);dx/=len;dz/=len;const speed=keys.has('shift')?52:34;const nx=spirit.position.x+dx*speed*dt,nz=spirit.position.z+dz*speed*dt;
-const blocked=objects.some(o=>{const t=o.userData.type;if(!['house','building','shop','school','hospital','police','fresh-market','market','stadium','vendor'].includes(t))return false;const radius=t==='house'?6.2:t==='vendor'?4.8:8;return Math.hypot(nx-o.position.x,nz-o.position.z)<radius});
-if(!blocked&&Math.abs(nx)<290&&Math.abs(nz)<290){spirit.position.x=nx;spirit.position.z=nz}spirit.rotation.y=Math.atan2(dx,dz);walkPhase+=dt*10}else walkPhase=0;
-arms.forEach((a,i)=>a.rotation.x=moving?Math.sin(walkPhase+(i*Math.PI))*0.55:0);legs.forEach((l,i)=>l.rotation.x=moving?Math.sin(walkPhase+(i*Math.PI))*0.65:0);
+// 2D sprite player. The city remains a walkable world; the editor is not part of the play screen.
+const avatarCanvas=document.createElement('canvas');avatarCanvas.width=96;avatarCanvas.height=128;
+const avatarCtx=avatarCanvas.getContext('2d');
+const avatarTexture=new THREE.CanvasTexture(avatarCanvas);avatarTexture.colorSpace=THREE.SRGBColorSpace;avatarTexture.magFilter=THREE.NearestFilter;avatarTexture.minFilter=THREE.NearestFilter;
+const avatarMaterial=new THREE.SpriteMaterial({map:avatarTexture,transparent:true,depthTest:true});
+const spirit=new THREE.Sprite(avatarMaterial);spirit.scale.set(14,19,1);spirit.position.set(0,10,20);scene.add(spirit);
+const shadow=new THREE.Mesh(new THREE.CircleGeometry(5,20),new THREE.MeshBasicMaterial({color:0x203027,transparent:true,opacity:.28,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.set(0,.25,20);scene.add(shadow);
+const keys=new Set();let walkPhase=0,moveDir=0,lastDraw=-1;
+function drawAvatar(dir,step){
+ const c=avatarCtx;c.clearRect(0,0,96,128);
+ // soft ground-contact shadow
+ c.fillStyle='rgba(18,35,25,.22)';c.beginPath();c.ellipse(48,116,25,8,0,0,Math.PI*2);c.fill();
+ // feet and legs, animated in alternating steps
+ const swing=Math.sin(step)*5;
+ c.fillStyle='#202a36';c.fillRect(33+swing,91,12,22);c.fillRect(52-swing,91,12,22);
+ c.fillStyle='#e7e5df';c.fillRect(30+swing,108,17,8);c.fillRect(50-swing,108,17,8);
+ // arms
+ c.fillStyle='#d9a47e';c.fillRect(20,54+(step?Math.cos(step)*2:0),13,31);c.fillRect(63,54-(step?Math.cos(step)*2:0),13,31);
+ // jacket / torso
+ c.fillStyle='#152b38';c.fillRect(27,43,42,49);c.fillStyle='#20a89d';c.fillRect(31,47,34,36);
+ c.fillStyle='#d7d9d3';c.fillRect(45,49,5,29);
+ // hair and head
+ c.fillStyle='#27211f';c.beginPath();c.ellipse(48,30,23,24,0,0,Math.PI*2);c.fill();
+ c.fillStyle='#e8bd9c';c.beginPath();c.ellipse(48,34,17,18,0,0,Math.PI*2);c.fill();
+ c.fillStyle='#302523';c.fillRect(31,20,34,10);
+ // directional marker / face details for 8-way orientation
+ c.fillStyle='#27211f';
+ if(dir===0||dir===1||dir===7){c.fillRect(39,34,4,4);c.fillRect(54,34,4,4)}
+ else if(dir===4||dir===3||dir===5){c.fillRect(34,28,28,9)}
+ else {c.fillRect(38,37,20,3)}
+ c.fillStyle='#f4d36c';c.fillRect(45,85,6,5);
+ avatarTexture.needsUpdate=true;
 }
-const keys=new Set();addEventListener('keydown',e=>keys.add(e.key.toLowerCase()));addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
-document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys.add(k);b.setPointerCapture(e.pointerId)});const release=e=>{e.preventDefault();keys.delete(k)};b.addEventListener('pointerup',release);b.addEventListener('pointercancel',release);b.addEventListener('lostpointercapture',release)});
-addEventListener('keydown',e=>{if(e.key==='Delete'||e.key==='Backspace')removeSelected();if(e.key.toLowerCase()==='r'&&selected)selected.rotation.y+=Math.PI/12;});
-const ray=new THREE.Raycaster(),pointer=new THREE.Vector2(),groundPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
-function groundPoint(e){const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);const p=new THREE.Vector3();return ray.ray.intersectPlane(groundPlane,p)?p:null}
-function setTool(t){activeTool=t;selected=null;document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));status.textContent='เครื่องมือ: '+t}
-function placeObject(type,x,z){
- let o;
- if(type==='road')o=roadH(z,x-18,x+18,10);
- else if(type==='alley')o=roadH(z,x-13,x+13,6);
- else if(type==='sidewalk')o=flat(x,z,28,3,M.side,'sidewalk','ฟุตบาทใหม่');
- else if(type==='crosswalk'){for(let i=-4;i<=4;i++)flat(x+i*2,z,1.1,5,M.white,'crosswalk','ทางม้าลาย');o=objects[objects.length-1]}
- else if(type==='extinguisher')o=extinguisher(x,z);
- else if(type==='sign')o=sign(x,z,'ป้ายชุมชน');
- else if(type==='house')o=house(x,z,11,9);
- else if(type==='building')o=building(x,z,16,13,'อาคารใหม่',M.wall,M.roof,'building');
- else if(type==='tree')o=tree(x,z);
- else if(type==='bush')o=tree(x,z,true);
- else if(type==='vendor')o=vendor(x,z);
- else if(type==='park')o=park(x,z,28,24);
- else if(type==='lamp'){
-   const g=new THREE.Group();g.position.set(x,0,z);
-   const p=new THREE.Mesh(new THREE.CylinderGeometry(.2,.28,6,8),M.dark);p.position.y=3;g.add(p);
-   const head=new THREE.Mesh(new THREE.SphereGeometry(.8,10,8),mat('#ffe6a0'));head.position.y=6.2;g.add(head);
-   o=add(g,'streetlight','ไฟถนน');
- }
- if(o){o.position.x=x;o.position.z=z;selected=o;status.textContent='วาง '+(o.userData.label||type)+' แล้ว';}
- return o;
+drawAvatar(0,0);
+function resize(){const w=mount.clientWidth,h=mount.clientHeight;const aspect=w/Math.max(h,1);camera.left=-VIEW_HEIGHT*aspect/2;camera.right=VIEW_HEIGHT*aspect/2;camera.top=VIEW_HEIGHT/2;camera.bottom=-VIEW_HEIGHT/2;camera.updateProjectionMatrix();renderer.setSize(w,h)}
+const moveButtons=document.querySelectorAll('[data-key]');
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift'].includes(k)){keys.add(k);e.preventDefault()}});
+addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+moveButtons.forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys.add(k);b.setPointerCapture(e.pointerId)});const release=e=>{e.preventDefault();keys.delete(k)};b.addEventListener('pointerup',release);b.addEventListener('pointercancel',release);b.addEventListener('lostpointercapture',release)});
+function movePlayer(dt){
+ let dx=0,dz=0;
+ if(keys.has('w')||keys.has('arrowup'))dz-=1;if(keys.has('s')||keys.has('arrowdown'))dz+=1;
+ if(keys.has('a')||keys.has('arrowleft'))dx-=1;if(keys.has('d')||keys.has('arrowright'))dx+=1;
+ const moving=dx!==0||dz!==0;
+ if(moving){
+  const len=Math.hypot(dx,dz);dx/=len;dz/=len;
+  const speed=keys.has('shift')?48:30;
+  const nx=spirit.position.x+dx*speed*dt,nz=spirit.position.z+dz*speed*dt;
+  const blocked=objects.some(o=>{
+   const t=o.userData.type;
+   if(!['house','building','shop','school','hospital','police','fresh-market','market','stadium','vendor','tree'].includes(t))return false;
+   const r=t==='tree'?3.8:t==='vendor'?4.5:t==='house'?5.2:7;
+   return Math.hypot(nx-o.position.x,nz-o.position.z)<r;
+  });
+  if(!blocked&&Math.abs(nx)<310&&Math.abs(nz)<310){spirit.position.x=nx;spirit.position.z=nz}
+  walkPhase+=dt*(keys.has('shift')?15:10);
+  moveDir=(Math.round((Math.atan2(dx,-dz)/(Math.PI/4))+8)%8);
+  if(Math.floor(walkPhase*2)!==lastDraw){drawAvatar(moveDir,walkPhase);lastDraw=Math.floor(walkPhase*2)}
+ }else{walkPhase=0;if(lastDraw!==-1){drawAvatar(moveDir,0);lastDraw=-1}}
+ shadow.position.x=spirit.position.x;shadow.position.z=spirit.position.z;
 }
-function removeSelected(){
- if(!selected)return;const i=objects.indexOf(selected);if(i>=0)objects.splice(i,1);
- city.remove(selected);selected=null;status.textContent='ลบวัตถุแล้ว';
-}
-document.querySelector('#rotate').onclick=()=>{if(selected){selected.rotation.y+=Math.PI/12;status.textContent='หมุนวัตถุ 15° แล้ว'}};
-document.querySelector('#delete').onclick=removeSelected;
-document.querySelector('#duplicate').onclick=()=>{
- if(!selected)return;const copy=selected.clone(true);const q=clampToDistrict(copy.position.x+8,copy.position.z+8);copy.position.x=q.x;copy.position.z=q.z;
- copy.userData={...selected.userData};city.add(copy);objects.push(copy);selected=copy;status.textContent='คัดลอกวัตถุแล้ว';
-};
-document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
-renderer.domElement.addEventListener('pointerdown',e=>{if(e.button===2){pan={x:e.clientX,y:e.clientY,tx:cameraTarget.x,tz:cameraTarget.z};return}const p=groundPoint(e);if(!p)return;
- if(activeTool!=='select'){placeObject(activeTool,Math.round(p.x/2)*2,Math.round(p.z/2)*2);return}
- ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects(city.children,true);selected=hits.length?hits[0].object:null;
- while(selected&&!selected.userData.type)selected=selected.parent;
- if(selected){let root=selected;while(root.parent&&root.parent!==city)root=root.parent;selected=root;if(!belongsToDistrict(selected)){selected=null;status.textContent='วัตถุอยู่นอกเขตเมืองที่กำลังแก้ไข';return}drag={x:p.x-selected.position.x,z:p.z-selected.position.z};status.textContent='เลือก: '+(selected.userData.label||selected.userData.type)}
-});
-renderer.domElement.addEventListener('pointermove',e=>{if(pan){const k=1/zoom;cameraTarget.set(pan.tx-(e.clientX-pan.x)*k*.8,0,pan.tz+(e.clientY-pan.y)*k*.8);camera.position.set(cameraTarget.x,CAMERA_HEIGHT,cameraTarget.z+CAMERA_BACK);camera.up.set(0,1,0);camera.lookAt(cameraTarget);return}if(drag&&selected){const p=groundPoint(e);if(p){const q=clampToDistrict(Math.round((p.x-drag.x)/2)*2,Math.round((p.z-drag.z)/2)*2);selected.position.set(q.x,selected.position.y,q.z)}}});
-addEventListener('pointerup',()=>{pan=null;drag=null});
-renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
-renderer.domElement.addEventListener('wheel',e=>{zoom=Math.max(.35,Math.min(2.8,zoom*Math.exp(-e.deltaY*.001)));camera.zoom=zoom;camera.updateProjectionMatrix()},{passive:true});
-document.querySelector('#zoom-in').onclick=()=>{zoom=Math.min(2.8,zoom*1.2);camera.zoom=zoom;camera.updateProjectionMatrix()};
-document.querySelector('#zoom-out').onclick=()=>{zoom=Math.max(.35,zoom/1.2);camera.zoom=zoom;camera.updateProjectionMatrix()};
-document.querySelector('#home-view').onclick=()=>{cameraTarget.set(0,0,0);camera.position.set(0,CAMERA_HEIGHT,CAMERA_BACK);camera.up.set(0,1,0);camera.lookAt(cameraTarget);zoom=1;camera.zoom=1;camera.updateProjectionMatrix()};
-document.querySelector('#save').onclick=()=>{
- const transforms=objects.map((o,index)=>({index,p:o.position.toArray(),r:o.rotation.toArray(),s:o.scale.toArray()})).filter(t=>belongsToDistrict(objects[t.index]));
- const snapshot={version:4,city:'KHAHA BANGPHIL CITY',district:'อำเภอเคหะบางพลี',subcity:currentDistrict,subcityName:districts[currentDistrict].label,transforms};
- localStorage.setItem('darkside-city-'+currentDistrict,JSON.stringify(snapshot));
- status.textContent='บันทึก '+snapshot.subcityName+' แล้ว · '+transforms.length+' วัตถุ';
-};
-document.querySelector('#load').onclick=()=>{
- const raw=localStorage.getItem('darkside-city-'+currentDistrict);if(!raw){status.textContent='ยังไม่มีข้อมูลบันทึกของ '+districts[currentDistrict].label;return}
- const snapshot=JSON.parse(raw);snapshot.transforms.forEach(t=>{const o=objects[t.index];if(!o)return;o.position.fromArray(t.p);o.rotation.fromArray(t.r);o.scale.fromArray(t.s)});
- status.textContent='โหลด '+snapshot.subcityName+' สำเร็จ · '+snapshot.transforms.length+' วัตถุ';
-};
-document.querySelectorAll('[data-district]').forEach(b=>b.onclick=()=>setDistrict(b.dataset.district));
-document.querySelector('#district').onclick=()=>{setDistrict(currentDistrict);status.textContent='อำเภอเคหะบางพลี · '+districts[currentDistrict].label+' · มี 3 เมืองย่อย'};
 document.querySelector('#action-button').onclick=()=>{status.textContent='กำลังสำรวจเมือง KHАHA BANGPHIL CITY'};
 document.querySelector('#character-button').onclick=()=>{status.textContent='ตัวละคร: ผู้เล่นใหม่ · เลเวล 1 · HP 100 · MP 50'};
+new ResizeObserver(resize).observe(mount);resize();
+let last=performance.now();
+function animate(now){
+ requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;movePlayer(dt);
+ // Follow the player while keeping more visible ground ahead in the direction of travel.
+ const forwardZ=moveDir===0||moveDir===1||moveDir===7?-24:moveDir===4||moveDir===3||moveDir===5?24:0;
+ cameraTarget.set(spirit.position.x,0,spirit.position.z+forwardZ);
+ camera.position.set(cameraTarget.x,650,cameraTarget.z);camera.up.set(0,0,-1);camera.lookAt(cameraTarget);
+ renderer.render(scene,camera);
+}
+requestAnimationFrame(animate);
+status.textContent='เข้าสู่โลก KHАHA BANGPHIL CITY · 2D MMO RPG · เดินสำรวจเมืองได้';
 function resize(){const w=mount.clientWidth,h=mount.clientHeight;camera.aspect=w/Math.max(h,1);camera.updateProjectionMatrix();renderer.setSize(w,h)}
 new ResizeObserver(resize).observe(mount);resize();
 let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;movePlayer(dt);
