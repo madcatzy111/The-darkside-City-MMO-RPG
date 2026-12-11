@@ -12,6 +12,16 @@ const city=new THREE.Group();scene.add(city);
 const mat=(c,rough=1)=>new THREE.MeshStandardMaterial({color:c,roughness:rough});
 const M={grass:mat('#9caf83'),park:mat('#80a96d'),road:mat('#343b42'),side:mat('#b9b8ad'),line:mat('#e9dfad'),white:mat('#f4f1e8'),roof:mat('#8e6554'),wall:mat('#d9d0bd'),blue:mat('#8caeb7'),glass:mat('#60929b'),tree:mat('#397b4a'),bush:mat('#5c914c'),trunk:mat('#79553b'),market:mat('#e0b65d'),red:mat('#bd5145'),sign:mat('#176b75'),dark:mat('#28343a')};
 const objects=[];let activeTool='select',selected=null,drag=null,pan=null,zoom=1;
+const districts={
+ 'thai-prakan':{label:'เมืองไทยประกัน',minX:-280,maxX:-70,centerX:-175},
+ 'kheha':{label:'เมืองเคหะบางพลี',minX:-70,maxX:70,centerX:0},
+ 'lift-kaew':{label:'เมืองลิฟท์แก้ว',minX:70,maxX:280,centerX:175}
+};
+let currentDistrict='thai-prakan';
+function belongsToDistrict(o,id=currentDistrict){const d=districts[id];return o.position.x>=d.minX&&o.position.x<=d.maxX}
+function clampToDistrict(x,z,id=currentDistrict){const d=districts[id];return {x:Math.max(d.minX+3,Math.min(d.maxX-3,x)),z:Math.max(-300,Math.min(300,z))}}
+function focusDistrict(id){const d=districts[id];camera.position.set(d.centerX,360,0);camera.up.set(0,0,-1);camera.lookAt(d.centerX,0,0);zoom=1;camera.zoom=1;camera.updateProjectionMatrix()}
+function setDistrict(id){if(!districts[id])return;currentDistrict=id;selected=null;drag=null;document.querySelectorAll('[data-district]').forEach(b=>b.classList.toggle('active',b.dataset.district===id));document.querySelector('#district-hint').textContent='กำลังแก้ไข: '+districts[id].label;focusDistrict(id);status.textContent='เลือกพื้นที่ '+districts[id].label+' · อำเภอเคหะบางพลี';}
 function add(mesh,type,label=''){mesh.userData={type,label};mesh.castShadow=true;mesh.receiveShadow=true;city.add(mesh);objects.push(mesh);return mesh}
 function slab(x,z,w,d,y,h,material,type='prop',label=''){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y+h/2,z);return add(m,type,label)}
 function flat(x,z,w,d,material,type='surface',label=''){return slab(x,z,w,d,.05,.1,material,type,label)}
@@ -218,9 +228,9 @@ renderer.domElement.addEventListener('pointerdown',e=>{if(e.button===2){pan={x:e
  if(activeTool!=='select'){placeObject(activeTool,Math.round(p.x/2)*2,Math.round(p.z/2)*2);return}
  ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects(city.children,true);selected=hits.length?hits[0].object:null;
  while(selected&&!selected.userData.type)selected=selected.parent;
- if(selected){let root=selected;while(root.parent&&root.parent!==city)root=root.parent;selected=root;drag={x:p.x-selected.position.x,z:p.z-selected.position.z};status.textContent='เลือก: '+(selected.userData.label||selected.userData.type)}
+ if(selected){let root=selected;while(root.parent&&root.parent!==city)root=root.parent;selected=root;if(!belongsToDistrict(selected)){selected=null;status.textContent='วัตถุอยู่นอกเขตเมืองที่กำลังแก้ไข';return}drag={x:p.x-selected.position.x,z:p.z-selected.position.z};status.textContent='เลือก: '+(selected.userData.label||selected.userData.type)}
 });
-renderer.domElement.addEventListener('pointermove',e=>{if(pan){const k=1/zoom;camera.position.x=pan.cx-(e.clientX-pan.x)*k*.8;camera.position.z=pan.cz+(e.clientY-pan.y)*k*.8;camera.up.set(0,0,-1);camera.lookAt(camera.position.x,0,camera.position.z);return}if(drag&&selected){const p=groundPoint(e);if(p)selected.position.set(Math.round((p.x-drag.x)/2)*2,selected.position.y,Math.round((p.z-drag.z)/2)*2)}});
+renderer.domElement.addEventListener('pointermove',e=>{if(pan){const k=1/zoom;camera.position.x=pan.cx-(e.clientX-pan.x)*k*.8;camera.position.z=pan.cz+(e.clientY-pan.y)*k*.8;camera.up.set(0,0,-1);camera.lookAt(camera.position.x,0,camera.position.z);return}if(drag&&selected){const p=groundPoint(e);if(p){const q=clampToDistrict(Math.round((p.x-drag.x)/2)*2,Math.round((p.z-drag.z)/2)*2);selected.position.set(q.x,selected.position.y,q.z)}}});
 addEventListener('pointerup',()=>{pan=null;drag=null});
 renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
 renderer.domElement.addEventListener('wheel',e=>{zoom=Math.max(.35,Math.min(2.8,zoom*Math.exp(-e.deltaY*.001)));camera.zoom=zoom;camera.updateProjectionMatrix()},{passive:true});
@@ -228,16 +238,19 @@ document.querySelector('#zoom-in').onclick=()=>{zoom=Math.min(2.8,zoom*1.2);came
 document.querySelector('#zoom-out').onclick=()=>{zoom=Math.max(.35,zoom/1.2);camera.zoom=zoom;camera.updateProjectionMatrix()};
 document.querySelector('#home-view').onclick=()=>{camera.position.set(0,360,0);camera.up.set(0,0,-1);camera.lookAt(0,0,0);zoom=1;camera.zoom=1;camera.updateProjectionMatrix()};
 document.querySelector('#save').onclick=()=>{
- const snapshot={version:3,city:'KHAHA BANGPHIL CITY',district:'อำเภอเคหะบางพลี',subcities:['ไทยประกัน','เคหะบางพลี','ลิฟท์แก้ว'],transforms:objects.map(o=>({p:o.position.toArray(),r:o.rotation.toArray(),s:o.scale.toArray()}))};
- localStorage.setItem('darkside-city-layout-v03',JSON.stringify(snapshot));status.textContent='บันทึกตำแหน่งวัตถุเมือง '+snapshot.transforms.length+' รายการแล้ว';
+ const transforms=objects.map((o,index)=>({index,p:o.position.toArray(),r:o.rotation.toArray(),s:o.scale.toArray()})).filter(t=>belongsToDistrict(objects[t.index]));
+ const snapshot={version:4,city:'KHAHA BANGPHIL CITY',district:'อำเภอเคหะบางพลี',subcity:currentDistrict,subcityName:districts[currentDistrict].label,transforms};
+ localStorage.setItem('darkside-city-'+currentDistrict,JSON.stringify(snapshot));
+ status.textContent='บันทึก '+snapshot.subcityName+' แล้ว · '+transforms.length+' วัตถุ';
 };
 document.querySelector('#load').onclick=()=>{
- const raw=localStorage.getItem('darkside-city-layout-v03');if(!raw){status.textContent='ยังไม่มีผังเมืองที่บันทึกไว้';return}
- const snapshot=JSON.parse(raw);snapshot.transforms.forEach((t,i)=>{const o=objects[i];if(!o)return;o.position.fromArray(t.p);o.rotation.fromArray(t.r);o.scale.fromArray(t.s)});
- status.textContent='โหลดผังเมืองสำเร็จ · '+snapshot.transforms.length+' วัตถุ';
+ const raw=localStorage.getItem('darkside-city-'+currentDistrict);if(!raw){status.textContent='ยังไม่มีข้อมูลบันทึกของ '+districts[currentDistrict].label;return}
+ const snapshot=JSON.parse(raw);snapshot.transforms.forEach(t=>{const o=objects[t.index];if(!o)return;o.position.fromArray(t.p);o.rotation.fromArray(t.r);o.scale.fromArray(t.s)});
+ status.textContent='โหลด '+snapshot.subcityName+' สำเร็จ · '+snapshot.transforms.length+' วัตถุ';
 };
-document.querySelector('#district').onclick=()=>{status.textContent='อำเภอเคหะบางพลี · เมืองไทยประกัน · เมืองเคหะบางพลี · เมืองลิฟท์แก้ว'};
+document.querySelectorAll('[data-district]').forEach(b=>b.onclick=()=>setDistrict(b.dataset.district));
+document.querySelector('#district').onclick=()=>{setDistrict(currentDistrict);status.textContent='อำเภอเคหะบางพลี · '+districts[currentDistrict].label+' · มี 3 เมืองย่อย'};
 function resize(){const w=mount.clientWidth,h=mount.clientHeight;camera.left=-90*w/Math.min(w,h);camera.right=90*w/Math.min(w,h);camera.top=90*h/Math.min(w,h);camera.bottom=-90*h/Math.min(w,h);camera.updateProjectionMatrix();renderer.setSize(w,h)}
 new ResizeObserver(resize).observe(mount);resize();
 let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;const speed=45*dt;if(keys.has('w'))spirit.position.z-=speed;if(keys.has('s'))spirit.position.z+=speed;if(keys.has('a'))spirit.position.x-=speed;if(keys.has('d'))spirit.position.x+=speed;renderer.render(scene,camera)}requestAnimationFrame(animate);
-status.textContent='KHAHA BANGPHIL CITY · 1 อำเภอ · 3 เมืองย่อย · '+objects.length+' วัตถุเมือง · คลองและสะพาน';
+setDistrict('thai-prakan');status.textContent='KHAHA BANGPHIL CITY · 1 อำเภอ · 3 เมืองย่อย · '+objects.length+' วัตถุเมือง · คลองและสะพาน';
