@@ -103,7 +103,7 @@ function house(x,z,w=10,d=9,roofMat=M.roof){
  const winMat=M.glass;
  for(const xx of [-w*.27,w*.27]){const win=new THREE.Mesh(new THREE.BoxGeometry(1.7,1.25,.16),winMat);win.position.set(xx,2.65,d/2+.13);g.add(win)}
  const num=houseNumber++;const plaque=textSprite('เลขที่ '+String(num).padStart(3,'0'),'#fff','#31545a',.25);plaque.position.set(w*.32,2.1,d/2+.24);g.add(plaque);
- return add(g,'house','บ้านเลขที่ '+String(num).padStart(3,'0)');
+ return add(g,'house','บ้านเลขที่ '+String(num).padStart(3,'0'));
 }
 for(let z=-175;z<=175;z+=70){for(let x=-245;x<=245;x+=70){
  const nearSpecial=(Math.abs(x+225)<42&&Math.abs(z+150)<38)||(Math.abs(x-65)<42&&Math.abs(z+150)<38)||(Math.abs(x-225)<40&&Math.abs(z+150)<34)||(Math.abs(x+225)<48&&Math.abs(z-140)<42)||(Math.abs(x-70)<46&&Math.abs(z-140)<40)||(Math.abs(x-220)<52&&Math.abs(z-140)<46)||(Math.abs(x+225)<48&&Math.abs(z-30)<42)||(Math.abs(x-70)<42&&Math.abs(z-30)<40);
