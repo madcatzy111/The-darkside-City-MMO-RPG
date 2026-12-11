@@ -269,13 +269,3 @@ function animate(now){
  renderer.render(scene,camera);
 }
 requestAnimationFrame(animate);
-status.textContent='เข้าสู่โลก KHАHA BANGPHIL CITY · 2D MMO RPG · เดินสำรวจเมืองได้';
-function resize(){const w=mount.clientWidth,h=mount.clientHeight;camera.aspect=w/Math.max(h,1);camera.updateProjectionMatrix();renderer.setSize(w,h)}
-new ResizeObserver(resize).observe(mount);resize();
-let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;movePlayer(dt);
-// Keep the avatar near the lower screen edge and reveal the world ahead, Ragnarok/Ran-style.
-cameraTarget.set(spirit.position.x,4,spirit.position.z-12);
-camera.position.set(spirit.position.x,spirit.position.y+CAMERA_HEIGHT,spirit.position.z+CAMERA_BACK);
-camera.up.set(0,1,0);camera.lookAt(cameraTarget);
-renderer.render(scene,camera)}requestAnimationFrame(animate);
-setDistrict('thai-prakan');status.textContent='KHAHA BANGPHIL CITY · 1 อำเภอ · 3 เมืองย่อย · '+objects.length+' วัตถุเมือง · คลองและสะพาน';
