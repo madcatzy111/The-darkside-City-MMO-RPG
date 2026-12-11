@@ -3,7 +3,7 @@ import './style.css';
 
 const mount=document.querySelector('#viewport'),status=document.querySelector('#status');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xc8d3c4);
-const camera=new THREE.OrthographicCamera(-90,90,90,-90,.1,1200);camera.position.set(0,360,0);camera.lookAt(0,0,0);
+const camera=new THREE.OrthographicCamera(-90,90,90,-90,.1,1200);camera.position.set(0,360,0);camera.up.set(0,0,-1);camera.lookAt(0,0,0);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=true;mount.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xffffff,0x77816e,2.2));
@@ -44,9 +44,7 @@ roadH(-210,-300,300,18);roadH(0,-300,300,18);roadV(-140,-300,300,18);roadV(140,-
 sign(-135,-205,'ถนนเทพารักษ์','#fff','#176b75',1.3);sign(145,10,'ถนนบางพลี','#fff','#176b75',1.2);
 for(let x=-260;x<=260;x+=35){tree(x,-220);tree(x,220);tree(x,-210,true);tree(x,210,true)}
 // District zones - one district, three named urban sub-areas
-flat(-145,0,125,580,mat('#c8c5ae'),'zone','เมืองไทยประกัน');
-flat(0,0,145,580,mat('#c7cbb4'),'zone','เมืองเคหะบางพลี');
-flat(150,0,125,580,mat('#c6cbb2'),'zone','เมืองลิฟท์แก้ว');
+// Districts are identified by boundary signage; road surfaces remain visible.
 sign(-145,-270,'เมืองไทยประกัน','#fff','#315f69',1.5);
 sign(0,-270,'เมืองเคหะบางพลี','#fff','#315f69',1.5);
 sign(150,-270,'เมืองลิฟท์แก้ว','#fff','#315f69',1.5);
@@ -82,13 +80,13 @@ function groundPoint(e){const r=renderer.domElement.getBoundingClientRect();poin
 function setTool(t){activeTool=t;document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));status.textContent='เครื่องมือ: '+t}
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
 renderer.domElement.addEventListener('pointerdown',e=>{if(e.button===2){pan={x:e.clientX,y:e.clientY,cx:camera.position.x,cz:camera.position.z};return}const p=groundPoint(e);if(!p)return;if(activeTool==='select'){ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects(city.children,true);selected=hits.length?hits[0].object:null;while(selected&&!selected.userData.type)selected=selected.parent;if(selected){let root=selected;while(root.parent&&root.parent!==city)root=root.parent;selected=root;drag={x:p.x-selected.position.x,z:p.z-selected.position.z}}}});
-renderer.domElement.addEventListener('pointermove',e=>{if(pan){const k=1/zoom;camera.position.x=pan.cx-(e.clientX-pan.x)*k*.8;camera.position.z=pan.cz+(e.clientY-pan.y)*k*.8;camera.lookAt(camera.position.x,0,camera.position.z);return}if(drag&&selected){const p=groundPoint(e);if(p)selected.position.set(Math.round((p.x-drag.x)/2)*2,selected.position.y,Math.round((p.z-drag.z)/2)*2)}});
+renderer.domElement.addEventListener('pointermove',e=>{if(pan){const k=1/zoom;camera.position.x=pan.cx-(e.clientX-pan.x)*k*.8;camera.position.z=pan.cz+(e.clientY-pan.y)*k*.8;camera.up.set(0,0,-1);camera.lookAt(camera.position.x,0,camera.position.z);return}if(drag&&selected){const p=groundPoint(e);if(p)selected.position.set(Math.round((p.x-drag.x)/2)*2,selected.position.y,Math.round((p.z-drag.z)/2)*2)}});
 addEventListener('pointerup',()=>{pan=null;drag=null});
 renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
 renderer.domElement.addEventListener('wheel',e=>{zoom=Math.max(.35,Math.min(2.8,zoom*Math.exp(-e.deltaY*.001)));camera.zoom=zoom;camera.updateProjectionMatrix()},{passive:true});
 document.querySelector('#zoom-in').onclick=()=>{zoom=Math.min(2.8,zoom*1.2);camera.zoom=zoom;camera.updateProjectionMatrix()};
 document.querySelector('#zoom-out').onclick=()=>{zoom=Math.max(.35,zoom/1.2);camera.zoom=zoom;camera.updateProjectionMatrix()};
-document.querySelector('#home-view').onclick=()=>{camera.position.set(0,360,0);camera.lookAt(0,0,0);zoom=1;camera.zoom=1;camera.updateProjectionMatrix()};
+document.querySelector('#home-view').onclick=()=>{camera.position.set(0,360,0);camera.up.set(0,0,-1);camera.lookAt(0,0,0);zoom=1;camera.zoom=1;camera.updateProjectionMatrix()};
 document.querySelector('#save').onclick=()=>{localStorage.setItem('darkside-city-layout-v02',JSON.stringify({version:2,city:'Khaha Bangphil City',district:'อำเภอเคหะบางพลี',subcities:['ไทยประกัน','เคหะบางพลี','ลิฟท์แก้ว']}));status.textContent='บันทึกผังเมืองตั้งต้นแล้ว'};
 document.querySelector('#load').onclick=()=>{status.textContent='โหลดผังเมือง Khaha Bangphil City แล้ว'};
 document.querySelector('#district').onclick=()=>{status.textContent='อำเภอเคหะบางพลี · เมืองไทยประกัน · เมืองเคหะบางพลี · เมืองลิฟท์แก้ว'};
