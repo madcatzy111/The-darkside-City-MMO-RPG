@@ -3,10 +3,10 @@ import './style.css';
 
 const mount=document.querySelector('#viewport'),status=document.querySelector('#status');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xc8d3c4);
-const camera=new THREE.OrthographicCamera(-90,90,90,-90,.1,1600);
-// 2.5D action-RPG camera: elevated behind the player, not a vertical top-down map.
-const CAMERA_HEIGHT=190,CAMERA_BACK=235;
-const cameraTarget=new THREE.Vector3(0,0,0);
+// Third-person perspective camera for the playable city (not the map-editor top view).
+const camera=new THREE.PerspectiveCamera(55,1,.1,1800);
+const CAMERA_HEIGHT=34,CAMERA_BACK=40;
+const cameraTarget=new THREE.Vector3(0,4,-12);
 camera.position.set(0,CAMERA_HEIGHT,CAMERA_BACK);camera.up.set(0,1,0);camera.lookAt(cameraTarget);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=true;mount.appendChild(renderer.domElement);
@@ -208,10 +208,13 @@ const l=new THREE.Group();l.position.set(side*.85,2.35,0);const lm=limb(1.15,3.2
 spirit.position.set(0,0,0);spirit.rotation.y=0;
 let walkPhase=0;
 function movePlayer(dt){let dx=0,dz=0;if(keys.has('w')||keys.has('arrowup'))dz-=1;if(keys.has('s')||keys.has('arrowdown'))dz+=1;if(keys.has('a')||keys.has('arrowleft'))dx-=1;if(keys.has('d')||keys.has('arrowright'))dx+=1;
-const moving=dx!==0||dz!==0;if(moving){const len=Math.hypot(dx,dz);dx/=len;dz/=len;const speed=34;spirit.position.x+=dx*speed*dt;spirit.position.z+=dz*speed*dt;spirit.rotation.y=Math.atan2(dx,dz);walkPhase+=dt*10}else walkPhase=0;
+const moving=dx!==0||dz!==0;if(moving){const len=Math.hypot(dx,dz);dx/=len;dz/=len;const speed=keys.has('shift')?52:34;const nx=spirit.position.x+dx*speed*dt,nz=spirit.position.z+dz*speed*dt;
+const blocked=objects.some(o=>{const t=o.userData.type;if(!['house','building','shop','school','hospital','police','fresh-market','market','stadium','vendor'].includes(t))return false;const radius=t==='house'?6.2:t==='vendor'?4.8:8;return Math.hypot(nx-o.position.x,nz-o.position.z)<radius});
+if(!blocked&&Math.abs(nx)<290&&Math.abs(nz)<290){spirit.position.x=nx;spirit.position.z=nz}spirit.rotation.y=Math.atan2(dx,dz);walkPhase+=dt*10}else walkPhase=0;
 arms.forEach((a,i)=>a.rotation.x=moving?Math.sin(walkPhase+(i*Math.PI))*0.55:0);legs.forEach((l,i)=>l.rotation.x=moving?Math.sin(walkPhase+(i*Math.PI))*0.65:0);
 }
 const keys=new Set();addEventListener('keydown',e=>keys.add(e.key.toLowerCase()));addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys.add(k);b.setPointerCapture(e.pointerId)});const release=e=>{e.preventDefault();keys.delete(k)};b.addEventListener('pointerup',release);b.addEventListener('pointercancel',release);b.addEventListener('lostpointercapture',release)});
 addEventListener('keydown',e=>{if(e.key==='Delete'||e.key==='Backspace')removeSelected();if(e.key.toLowerCase()==='r'&&selected)selected.rotation.y+=Math.PI/12;});
 const ray=new THREE.Raycaster(),pointer=new THREE.Vector2(),groundPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
 function groundPoint(e){const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);const p=new THREE.Vector3();return ray.ray.intersectPlane(groundPlane,p)?p:null}
@@ -276,12 +279,12 @@ document.querySelector('#load').onclick=()=>{
 };
 document.querySelectorAll('[data-district]').forEach(b=>b.onclick=()=>setDistrict(b.dataset.district));
 document.querySelector('#district').onclick=()=>{setDistrict(currentDistrict);status.textContent='อำเภอเคหะบางพลี · '+districts[currentDistrict].label+' · มี 3 เมืองย่อย'};
-function resize(){const w=mount.clientWidth,h=mount.clientHeight;camera.left=-90*w/Math.min(w,h);camera.right=90*w/Math.min(w,h);camera.top=90*h/Math.min(w,h);camera.bottom=-90*h/Math.min(w,h);camera.updateProjectionMatrix();renderer.setSize(w,h)}
+function resize(){const w=mount.clientWidth,h=mount.clientHeight;camera.aspect=w/Math.max(h,1);camera.updateProjectionMatrix();renderer.setSize(w,h)}
 new ResizeObserver(resize).observe(mount);resize();
 let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;movePlayer(dt);
 // Keep the avatar near the lower screen edge and reveal the world ahead, Ragnarok/Ran-style.
-cameraTarget.set(spirit.position.x,0,spirit.position.z-38);
-camera.position.set(spirit.position.x,CAMERA_HEIGHT,spirit.position.z+CAMERA_BACK);
+cameraTarget.set(spirit.position.x,4,spirit.position.z-12);
+camera.position.set(spirit.position.x,spirit.position.y+CAMERA_HEIGHT,spirit.position.z+CAMERA_BACK);
 camera.up.set(0,1,0);camera.lookAt(cameraTarget);
 renderer.render(scene,camera)}requestAnimationFrame(animate);
 setDistrict('thai-prakan');status.textContent='KHAHA BANGPHIL CITY · 1 อำเภอ · 3 เมืองย่อย · '+objects.length+' วัตถุเมือง · คลองและสะพาน';
