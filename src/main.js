@@ -279,6 +279,8 @@ document.querySelector('#load').onclick=()=>{
 };
 document.querySelectorAll('[data-district]').forEach(b=>b.onclick=()=>setDistrict(b.dataset.district));
 document.querySelector('#district').onclick=()=>{setDistrict(currentDistrict);status.textContent='อำเภอเคหะบางพลี · '+districts[currentDistrict].label+' · มี 3 เมืองย่อย'};
+document.querySelector('#action-button').onclick=()=>{status.textContent='กำลังสำรวจเมือง KHАHA BANGPHIL CITY'};
+document.querySelector('#character-button').onclick=()=>{status.textContent='ตัวละคร: ผู้เล่นใหม่ · เลเวล 1 · HP 100 · MP 50'};
 function resize(){const w=mount.clientWidth,h=mount.clientHeight;camera.aspect=w/Math.max(h,1);camera.updateProjectionMatrix();renderer.setSize(w,h)}
 new ResizeObserver(resize).observe(mount);resize();
 let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;movePlayer(dt);
