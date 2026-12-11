@@ -1,17 +1,6 @@
-<!doctype html><html lang="th"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>THE DARKSIDE CITY MMO RPG · Khaha Bangphil City</title></head><body><div id="app">
-<header><div><strong>THE DARKSIDE CITY</strong><small>KHAHA BANGPHIL CITY · 2D CITY MAP</small></div><button id="district">ผังเขตเมือง</button></header>
-<aside id="toolbar"><b>แผนผังเมือง</b><button data-tool="select" class="active">เลือก / ลากวัตถุ</button>
-<button data-tool="road">＋ ถนนหลัก</button><button data-tool="alley">＋ ถนนซอย</button>
-<button data-tool="sidewalk">＋ ฟุตบาท</button><button data-tool="crosswalk">＋ ทางม้าลาย</button>
-<button data-tool="sign">＋ ป้ายชุมชน</button><button data-tool="extinguisher">＋ ถังดับเพลิง</button><button data-tool="house">＋ บ้าน</button>
-<button data-tool="building">＋ อาคาร</button><button data-tool="tree">＋ ต้นไม้</button>
-<button data-tool="bush">＋ พุ่มไม้</button><button data-tool="vendor">＋ รถพ่วงขายของ</button>
-<button data-tool="park">＋ สวนหย่อม</button><button data-tool="lamp">＋ ไฟถนน</button>
-<div class="tool-note">เลือกเครื่องมือแล้วแตะพื้นที่ว่างเพื่อวางวัตถุ</div>
-<b>แก้ไขวัตถุที่เลือก</b><button id="rotate">↻ หมุน 15°</button><button id="duplicate">คัดลอกวัตถุ</button><button id="delete">ลบวัตถุ</button><b>แผนที่</b><button id="zoom-in">＋ ซูมเข้า</button><button id="zoom-out">－ ซูมออก</button><button id="home-view">มุมมองทั้งเมือง</button><b>ข้อมูลเมือง</b><div class="district-card"><strong>อำเภอเคหะบางพลี</strong>
-<button data-district="thai-prakan" class="district-button active">เมืองไทยประกัน</button>
-<button data-district="kheha" class="district-button">เมืองเคหะบางพลี</button>
-<button data-district="lift-kaew" class="district-button">เมืองลิฟท์แก้ว</button>
-<small id="district-hint">กำลังแก้ไข: เมืองไทยประกัน</small></div><button id="save">บันทึกผังเมือง</button><button id="load">โหลดผังเมือง</button><p>ลากคลิกขวาเพื่อเลื่อนแผนที่ · ล้อเมาส์เพื่อซูม · WASD / ปุ่มลูกศร หรือปุ่มบนจอเพื่อเดิน</p></aside>
-<main id="viewport"><div class="map-stamp">KHAHA BANGPHIL CITY</div><div id="move-pad" aria-label="ปุ่มควบคุมตัวละคร"><button data-key="w">▲</button><div><button data-key="a">◀</button><button data-key="s">▼</button><button data-key="d">▶</button></div></div></main>
-<footer><span id="status">กำลังสร้างเมือง...</span><span>เมืองไทยประกัน · เมืองเคหะบางพลี · เมืองลิฟท์แก้ว</span></footer></div><script type="module" src="/src/main.js"></script></body></html>
+<!doctype html><html lang="th"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#101a20"><title>THE DARKSIDE CITY · MMORPG</title></head><body><div id="app" class="game-app">
+<header class="game-header"><div><strong>THE DARKSIDE CITY</strong><small>KHAHA BANGPHIL CITY · ONLINE ROLEPLAY</small></div><div class="player-hud"><span>LV. 01</span><span>HP <b>100</b></span><span>MP <b>50</b></span></div></header>
+<main id="viewport" class="game-viewport"><div class="map-stamp">KHAHA BANGPHIL CITY</div><div class="area-label">อำเภอเคหะบางพลี · เมืองไทยประกัน</div>
+<div id="move-pad" aria-label="ควบคุมการเดิน"><button data-key="w">▲</button><div><button data-key="a">◀</button><button data-key="s">▼</button><button data-key="d">▶</button></div><button class="sprint" data-key="shift">วิ่ง</button></div>
+<div class="game-actions"><button id="action-button">สำรวจ</button><button id="character-button">ตัวละคร</button></div></main>
+<footer class="game-footer"><span id="status">กำลังเข้าสู่เมือง...</span><span>WASD / ลูกศร / ปุ่มควบคุม</span></footer></div><script type="module" src="/src/main.js"></script></body></html>
