@@ -38,7 +38,7 @@ function building(x,z,w=15,d=12,name='อาคารพาณิชย์',colo
 }
 function roadH(z,x1,x2,width=10){const len=x2-x1;flat((x1+x2)/2,z,len,width,M.road,'road','ถนนลาดยาง');flat((x1+x2)/2,z-width/2-1,len,2,M.side,'sidewalk','ฟุตบาท');flat((x1+x2)/2,z+width/2+1,len,2,M.side,'sidewalk','ฟุตบาท');for(let x=x1+8;x<x2-4;x+=16)flat(x,z,.9,.6,M.line,'roadmark','เส้นแบ่งเลน')}
 function roadV(x,z1,z2,width=10){const len=z2-z1;flat(x,(z1+z2)/2,width,len,M.road,'road','ถนนลาดยาง');flat(x-width/2-1,(z1+z2)/2,2,len,M.side,'sidewalk','ฟุตบาท');flat(x+width/2+1,(z1+z2)/2,2,len,M.side,'sidewalk','ฟุตบาท');for(let z=z1+8;z<z2-4;z+=16)flat(x,z,.6,.9,M.line,'roadmark','เส้นแบ่งเลน')}
-function park(x,z,w,d){flat(x,z,w,d,M.park,'park','สวนสาธารณะ');for(let i=-1;i<=1;i++){tree(x+i*w*.28,z-d*.25);tree(x+i*w*.28,z+d*.25);tree(x+i*w*.28,z,true)}}
+function park(x,z,w,d){const ground=flat(x,z,w,d,M.park,'park','สวนสาธารณะ');for(let i=-1;i<=1;i++){tree(x+i*w*.28,z-d*.25);tree(x+i*w*.28,z+d*.25);tree(x+i*w*.28,z,true)}return ground}
 function special(x,z,w,d,title,kind,color=M.wall){
  flat(x,z,w+5,d+5,M.side,'sidewalk','ลานอาคาร');flat(x,z,w,d,M.park,'yard','พื้นที่ภายใน');const b=building(x,z,w*.7,d*.65,title,color,M.roof,kind);return b
 }
@@ -220,7 +220,7 @@ function removeSelected(){
 document.querySelector('#rotate').onclick=()=>{if(selected){selected.rotation.y+=Math.PI/12;status.textContent='หมุนวัตถุ 15° แล้ว'}};
 document.querySelector('#delete').onclick=removeSelected;
 document.querySelector('#duplicate').onclick=()=>{
- if(!selected)return;const copy=selected.clone(true);copy.position.x+=8;copy.position.z+=8;
+ if(!selected)return;const copy=selected.clone(true);const q=clampToDistrict(copy.position.x+8,copy.position.z+8);copy.position.x=q.x;copy.position.z=q.z;
  copy.userData={...selected.userData};city.add(copy);objects.push(copy);selected=copy;status.textContent='คัดลอกวัตถุแล้ว';
 };
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
