@@ -37,8 +37,8 @@ function building(x,z,w=15,d=12,name='อาคารพาณิชย์',colo
  if(!['building','shop','house'].includes(kind)){const label=textSprite(name,'#fff','#33444a',Math.min(1.1,w/15));label.position.set(0,8.3,0);g.add(label);}
  return add(g,kind,name)
 }
-function roadH(z,x1,x2,width=10){const len=x2-x1;flat((x1+x2)/2,z,len,width,M.road,'road','ถนนลาดยาง');flat((x1+x2)/2,z-width/2-1,len,2,M.side,'sidewalk','ฟุตบาท');flat((x1+x2)/2,z+width/2+1,len,2,M.side,'sidewalk','ฟุตบาท');for(let x=x1+8;x<x2-4;x+=16)flat(x,z,.9,.6,M.line,'roadmark','เส้นแบ่งเลน')}
-function roadV(x,z1,z2,width=10){const len=z2-z1;flat(x,(z1+z2)/2,width,len,M.road,'road','ถนนลาดยาง');flat(x-width/2-1,(z1+z2)/2,2,len,M.side,'sidewalk','ฟุตบาท');flat(x+width/2+1,(z1+z2)/2,2,len,M.side,'sidewalk','ฟุตบาท');for(let z=z1+8;z<z2-4;z+=16)flat(x,z,.6,.9,M.line,'roadmark','เส้นแบ่งเลน')}
+function roadH(z,x1,x2,width=10){const len=x2-x1;flat((x1+x2)/2,z,len,width,M.road,'road','ถนนลาดยาง');flat((x1+x2)/2,z-width/2-1,len,2,M.side,'sidewalk','ฟุตบาท');flat((x1+x2)/2,z+width/2+1,len,2,M.side,'sidewalk','ฟุตบาท');for(let x=x1+8;x<x2-4;x+=16)flat(x,z,.9,.6,M.line,'roadmark','เส้นแบ่งเลน');return objects[objects.length-1]??null}
+function roadV(x,z1,z2,width=10){const len=z2-z1;flat(x,(z1+z2)/2,width,len,M.road,'road','ถนนลาดยาง');flat(x-width/2-1,(z1+z2)/2,2,len,M.side,'sidewalk','ฟุตบาท');flat(x+width/2+1,(z1+z2)/2,2,len,M.side,'sidewalk','ฟุตบาท');for(let z=z1+8;z<z2-4;z+=16)flat(x,z,.6,.9,M.line,'roadmark','เส้นแบ่งเลน');return objects[objects.length-1]??null}
 function park(x,z,w,d){const ground=flat(x,z,w,d,M.park,'park','สวนสาธารณะ');for(let i=-1;i<=1;i++){tree(x+i*w*.28,z-d*.25);tree(x+i*w*.28,z+d*.25);tree(x+i*w*.28,z,true)}return ground}
 function special(x,z,w,d,title,kind,color=M.wall){
  flat(x,z,w+5,d+5,M.side,'sidewalk','ลานอาคาร');flat(x,z,w,d,M.park,'yard','พื้นที่ภายใน');const b=building(x,z,w*.7,d*.65,title,color,M.roof,kind);return b
@@ -102,7 +102,8 @@ function house(x,z,w=10,d=9,roofMat=M.roof){
  const door=new THREE.Mesh(new THREE.BoxGeometry(1.5,2.5,.18),M.trunk);door.position.set(0,1.25,d/2+.12);g.add(door);
  const winMat=M.glass;
  for(const xx of [-w*.27,w*.27]){const win=new THREE.Mesh(new THREE.BoxGeometry(1.7,1.25,.16),winMat);win.position.set(xx,2.65,d/2+.13);g.add(win)}
- return add(g,'house','บ้านพักอาศัย');
+ const num=houseNumber++;const plaque=textSprite('เลขที่ '+String(num).padStart(3,'0'),'#fff','#31545a',.25);plaque.position.set(w*.32,2.1,d/2+.24);g.add(plaque);
+ return add(g,'house','บ้านเลขที่ '+String(num).padStart(3,'0)');
 }
 for(let z=-175;z<=175;z+=70){for(let x=-245;x<=245;x+=70){
  const nearSpecial=(Math.abs(x+225)<42&&Math.abs(z+150)<38)||(Math.abs(x-65)<42&&Math.abs(z+150)<38)||(Math.abs(x-225)<40&&Math.abs(z+150)<34)||(Math.abs(x+225)<48&&Math.abs(z-140)<42)||(Math.abs(x-70)<46&&Math.abs(z-140)<40)||(Math.abs(x-220)<52&&Math.abs(z-140)<46)||(Math.abs(x+225)<48&&Math.abs(z-30)<42)||(Math.abs(x-70)<42&&Math.abs(z-30)<40);
