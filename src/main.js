@@ -23,7 +23,7 @@ function building(x,z,w=15,d=12,name='อาคารพาณิชย์',colo
  const base=new THREE.Mesh(new THREE.BoxGeometry(w,7,d),color);base.position.y=3.5;g.add(base);
  const top=new THREE.Mesh(new THREE.BoxGeometry(w+1,1,d+1),roof);top.position.y=7.5;g.add(top);
  const front=new THREE.Mesh(new THREE.BoxGeometry(w*.62,2.6,.25),M.glass);front.position.set(0,2.1,d/2+.14);g.add(front);
- const label=textSprite(name,'#fff','#33444a',Math.min(1.1,w/15));label.position.set(0,8.3,0);g.add(label);
+ if(!['building','shop','house'].includes(kind)){const label=textSprite(name,'#fff','#33444a',Math.min(1.1,w/15));label.position.set(0,8.3,0);g.add(label);}
  return add(g,kind,name)
 }
 function roadH(z,x1,x2,width=10){const len=x2-x1;flat((x1+x2)/2,z,len,width,M.road,'road','ถนนลาดยาง');flat((x1+x2)/2,z-width/2-1,len,2,M.side,'sidewalk','ฟุตบาท');flat((x1+x2)/2,z+width/2+1,len,2,M.side,'sidewalk','ฟุตบาท');for(let x=x1+8;x<x2-4;x+=16)flat(x,z,.9,.6,M.line,'roadmark','เส้นแบ่งเลน')}
@@ -37,6 +37,11 @@ function extinguisher(x,z){const g=new THREE.Group();g.position.set(x,0,z);const
 function billboard(x,z,txt){const g=new THREE.Group();g.position.set(x,0,z);const p=new THREE.Mesh(new THREE.BoxGeometry(9,5,.5),M.sign);p.position.y=7;g.add(p);const t=textSprite(txt,'#ffe9a8','#14535d',.55);t.position.set(0,7.1,.3);g.add(t);const pole=new THREE.Mesh(new THREE.CylinderGeometry(.3,.4,6,8),M.dark);pole.position.y=3;g.add(pole);return add(g,'billboard',txt)}
 // Map base: large connected urban area
 flat(0,0,650,650,M.grass,'terrain','Khaha Bangphil City');
+// Soft district tint overlays, kept beneath the road/building layers.
+const zoneMat=(c)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.16,depthWrite:false});
+flat(-145,0,126,570,zoneMat('#d5a77d'),'district-zone','เมืองไทยประกัน');
+flat(0,0,144,570,zoneMat('#7ca8c9'),'district-zone','เมืองเคหะบางพลี');
+flat(150,0,126,570,zoneMat('#8dbb87'),'district-zone','เมืองลิฟท์แก้ว');
 const bounds=[-280,-210,-140,-70,0,70,140,210,280];
 for(let i=0;i<bounds.length;i++){roadH(bounds[i],-300,300, i===0||i===8?14:10);roadV(bounds[i],-300,300,i===0||i===8?14:10)}
 // arterial boulevards and Thai road details
@@ -48,12 +53,25 @@ for(let x=-260;x<=260;x+=35){tree(x,-220);tree(x,220);tree(x,-210,true);tree(x,2
 sign(-145,-270,'เมืองไทยประกัน','#fff','#315f69',1.5);
 sign(0,-270,'เมืองเคหะบางพลี','#fff','#315f69',1.5);
 sign(150,-270,'เมืองลิฟท์แก้ว','#fff','#315f69',1.5);
-// Residential and commercial blocks, Thai shop-houses and compounds
-for(let z=-175;z<=175;z+=70){for(let x=-250;x<=250;x+=70){
- if((Math.abs(x)<100&&Math.abs(z)<60)||(Math.abs(x+140)<50&&Math.abs(z+210)<25))continue;
- const w=11+(Math.abs(x+z)%4),d=10+(Math.abs(x-z)%4);
- building(x+18,z+18,w,d,(Math.abs(x+z)%3===0)?'บ้านพักอาศัย':'อาคารพาณิชย์',M.wall,M.roof,'building');
- if(Math.abs(x)%140<40)building(x+38,z+18,8,9,'ร้านค้า',M.white,M.red,'shop');
+// Dense Thai neighbourhood blocks: detached homes, row houses and shopfronts.
+function house(x,z,w=10,d=9,roofMat=M.roof){
+ const g=new THREE.Group();g.position.set(x,0,z);
+ const body=new THREE.Mesh(new THREE.BoxGeometry(w,4.2,d),M.white);body.position.y=2.1;g.add(body);
+ const roof=new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*.72,2.4,4),roofMat);roof.position.y=5.2;roof.rotation.y=Math.PI/4;g.add(roof);
+ const door=new THREE.Mesh(new THREE.BoxGeometry(1.5,2.5,.18),M.trunk);door.position.set(0,1.25,d/2+.12);g.add(door);
+ const winMat=M.glass;
+ for(const xx of [-w*.27,w*.27]){const win=new THREE.Mesh(new THREE.BoxGeometry(1.7,1.25,.16),winMat);win.position.set(xx,2.65,d/2+.13);g.add(win)}
+ return add(g,'house','บ้านพักอาศัย');
+}
+for(let z=-175;z<=175;z+=70){for(let x=-245;x<=245;x+=70){
+ const nearSpecial=(Math.abs(x+225)<42&&Math.abs(z+150)<38)||(Math.abs(x-65)<42&&Math.abs(z+150)<38)||(Math.abs(x-225)<40&&Math.abs(z+150)<34)||(Math.abs(x+225)<48&&Math.abs(z-140)<42)||(Math.abs(x-70)<46&&Math.abs(z-140)<40)||(Math.abs(x-220)<52&&Math.abs(z-140)<46)||(Math.abs(x+225)<48&&Math.abs(z-30)<42)||(Math.abs(x-70)<42&&Math.abs(z-30)<40);
+ if(nearSpecial)continue;
+ const offsets=[[-17,-16],[0,-16],[17,-16],[-17,3],[0,3],[17,3],[-17,21],[0,21],[17,21]];
+ offsets.forEach(([ox,oz],i)=>{
+   if((Math.abs(x)<90&&Math.abs(z)<55)&&i%2===0)return;
+   house(x+ox,z+oz,8+(i%3),7+(i%2),i%2?M.roof:M.red);
+ });
+ if(Math.abs(x)%140<45){building(x+28,z+3,10,12,'ร้านค้า',M.white,M.red,'shop')}
 }}
  // School, hospital, police, sport, market, recreation
 special(-225,-150,36,28,'โรงเรียนเคหะบางพลี','school',M.white);sign(-225,-128,'โรงเรียน','#fff','#285b9a');
@@ -67,6 +85,39 @@ for(const x of [204,236]){flat(x,140,1,20,M.white,'sports-line','เส้นส
 park(-225,30,38,34);sign(-225,10,'สวนสาธารณะ','#fff','#37794c');
 park(70,30,35,32);sign(70,10,'สนามเด็กเล่น','#fff','#37794c');
 flat(70,30,16,12,mat('#e6bc63'),'playground','สนามเด็กเล่น');for(let i=0;i<4;i++)tree(58+i*8,35,true);
+
+// Thai road furniture and markings: zebra crossings, stop bars, bus shelters and traffic signals.
+function crosswalkH(x,z){
+ for(let i=-4;i<=4;i++)flat(x+i*2,z,1.1,5,M.white,'crosswalk','ทางม้าลาย');
+ flat(x,z-4,20,.55,M.white,'stop-line','เส้นหยุด');
+}
+function crosswalkV(x,z){
+ for(let i=-4;i<=4;i++)flat(x,z+i*2,5,1.1,M.white,'crosswalk','ทางม้าลาย');
+ flat(x-4,z,.55,20,M.white,'stop-line','เส้นหยุด');
+}
+for(const [x,z] of [[-140,-210],[-140,0],[140,0],[0,-210],[0,140]]){crosswalkH(x,z);crosswalkV(x,z)}
+function trafficLight(x,z){
+ const g=new THREE.Group();g.position.set(x,0,z);
+ const pole=new THREE.Mesh(new THREE.CylinderGeometry(.18,.22,5,8),M.dark);pole.position.y=2.5;g.add(pole);
+ const box=new THREE.Mesh(new THREE.BoxGeometry(.9,2.3,.7),M.dark);box.position.set(.35,4.4,0);g.add(box);
+ for(let i=0;i<3;i++){const bulb=new THREE.Mesh(new THREE.SphereGeometry(.25,10,8),mat(['#d64b42','#e3bd45','#43a76b'][i],.4));bulb.position.set(.35,5.1-i*.7,.4);g.add(bulb)}
+ return add(g,'traffic-light','สัญญาณไฟจราจร');
+}
+for(const [x,z] of [[-132,-202],[-132,8],[148,8],[8,-202],[8,148]])trafficLight(x,z);
+function busStop(x,z){
+ const g=new THREE.Group();g.position.set(x,0,z);
+ const roof=new THREE.Mesh(new THREE.BoxGeometry(8,.5,3),M.sign);roof.position.y=4;g.add(roof);
+ for(const xx of [-3.4,3.4]){const p=new THREE.Mesh(new THREE.BoxGeometry(.25,4,.25),M.dark);p.position.set(xx,2,0);g.add(p)}
+ const bench=new THREE.Mesh(new THREE.BoxGeometry(5,.5,1),M.trunk);bench.position.set(0,1.2,.8);g.add(bench);
+ const board=textSprite('ป้ายรถเมล์','#fff','#176b75',.42);board.position.set(0,4.3,-.2);g.add(board);
+ return add(g,'bus-stop','ป้ายรถเมล์');
+}
+busStop(-118,-195);busStop(162,20);busStop(-162,195);
+function roadArrow(x,z,rotation=0){
+ const a=new THREE.Mesh(new THREE.ConeGeometry(1.1,2.8,3),M.white);a.rotation.x=Math.PI/2;a.rotation.z=rotation;a.position.set(x,.35,z);return add(a,'road-arrow','ลูกศรจราจร');
+}
+for(let x=-250;x<=250;x+=70){roadArrow(x,-4,0);roadArrow(x,4,Math.PI)}
+
 // roadside vendors and street furniture
 for(const [x,z] of [[-105,-90],[-35,-90],[105,-90],[175,-90],[-105,80],[0,80],[175,80],[-250,0]])vendor(x,z);
 for(let x=-260;x<=260;x+=35){extinguisher(x,-7);billboard(x+9,5,'โปรโมชันชุมชน');}
@@ -93,4 +144,4 @@ document.querySelector('#district').onclick=()=>{status.textContent='อำเ�
 function resize(){const w=mount.clientWidth,h=mount.clientHeight;camera.left=-90*w/Math.min(w,h);camera.right=90*w/Math.min(w,h);camera.top=90*h/Math.min(w,h);camera.bottom=-90*h/Math.min(w,h);camera.updateProjectionMatrix();renderer.setSize(w,h)}
 new ResizeObserver(resize).observe(mount);resize();
 let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;const speed=45*dt;if(keys.has('w'))spirit.position.z-=speed;if(keys.has('s'))spirit.position.z+=speed;if(keys.has('a'))spirit.position.x-=speed;if(keys.has('d'))spirit.position.x+=speed;renderer.render(scene,camera)}requestAnimationFrame(animate);
-status.textContent='KHAHA BANGPHIL CITY · อำเภอเคหะบางพลี · '+objects.length+' วัตถุเมือง';
+status.textContent='KHAHA BANGPHIL CITY · 1 อำเภอ · 3 เมืองย่อย · '+objects.length+' วัตถุเมือง';
