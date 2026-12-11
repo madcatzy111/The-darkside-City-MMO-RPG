@@ -42,6 +42,36 @@ const zoneMat=(c)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity
 flat(-145,0,126,570,zoneMat('#d5a77d'),'district-zone','เมืองไทยประกัน');
 flat(0,0,144,570,zoneMat('#7ca8c9'),'district-zone','เมืองเคหะบางพลี');
 flat(150,0,126,570,zoneMat('#8dbb87'),'district-zone','เมืองลิฟท์แก้ว');
+
+// Canal network inspired by the waterways around Bang Phli. Water is laid below roads.
+const waterMat=new THREE.MeshStandardMaterial({color:'#438f9b',roughness:.22,metalness:.12});
+const bankMat=mat('#b5a58b');
+function canalH(z,x1,x2,width=12){
+ const len=x2-x1;flat((x1+x2)/2,z,len+8,width+6,bankMat,'canal-bank','ตลิ่งคลอง');
+ flat((x1+x2)/2,z,len,width,waterMat,'canal','คลองชลประทาน');
+ for(let x=x1+24;x<x2-20;x+=82){
+   const reed=new THREE.Group();reed.position.set(x,0,z+width*.42);
+   for(let i=0;i<4;i++){const stem=new THREE.Mesh(new THREE.CylinderGeometry(.08,.12,2.2,5),M.tree);stem.position.set(i*.5,1,0);stem.rotation.z=-.18;reed.add(stem)}
+   add(reed,'canal-reeds','กอหญ้าริมคลอง');
+ }
+}
+function canalV(x,z1,z2,width=12){
+ const len=z2-z1;flat(x,(z1+z2)/2,width+6,len+8,bankMat,'canal-bank','ตลิ่งคลอง');
+ flat(x,(z1+z2)/2,width,len,waterMat,'canal','คลองชลประทาน');
+}
+canalV(70,-300,300,11);canalH(105,-300,300,10);canalH(-105,-300,300,8);
+// Small bridges reconnect streets crossing the canal.
+function bridge(x,z,w=18,d=16,vertical=false){
+ const deck=new THREE.Mesh(new THREE.BoxGeometry(vertical?d:w,.8,vertical?w:d),mat('#b7a58a'));
+ deck.position.set(x,.65,z);add(deck,'bridge','สะพานข้ามคลอง');
+ for(const side of [-1,1]){
+   const rail=new THREE.Mesh(new THREE.BoxGeometry(vertical?d:.45,1.2,vertical?.45:d),M.white);
+   rail.position.set(x,.95,z+side*(vertical?w/2:d/2));add(rail,'bridge-rail','ราวสะพาน');
+ }
+}
+bridge(70,-210,18,16,true);bridge(70,0,18,16,true);bridge(70,210,18,16,true);
+bridge(-140,105,18,16,false);bridge(140,105,18,16,false);
+
 const bounds=[-280,-210,-140,-70,0,70,140,210,280];
 for(let i=0;i<bounds.length;i++){roadH(bounds[i],-300,300, i===0||i===8?14:10);roadV(bounds[i],-300,300,i===0||i===8?14:10)}
 // arterial boulevards and Thai road details
@@ -118,6 +148,31 @@ function roadArrow(x,z,rotation=0){
 }
 for(let x=-250;x<=250;x+=70){roadArrow(x,-4,0);roadArrow(x,4,Math.PI)}
 
+
+// Sub-area identity: local landmarks and distinct streetscape details.
+function districtGateway(x,z,title,accent){
+ const g=new THREE.Group();g.position.set(x,0,z);
+ const left=new THREE.Mesh(new THREE.BoxGeometry(1.4,8,1.4),mat(accent));left.position.set(-7,4,0);g.add(left);
+ const right=left.clone();right.position.x=7;g.add(right);
+ const beam=new THREE.Mesh(new THREE.BoxGeometry(16,1.6,1.6),mat(accent));beam.position.y=8;g.add(beam);
+ const plaque=textSprite(title,'#fff',accent,.78);plaque.position.set(0,9,0);g.add(plaque);
+ return add(g,'district-gateway',title);
+}
+districtGateway(-145,-252,'ไทยประกัน','#9b6746');
+districtGateway(0,-252,'เคหะบางพลี','#326c88');
+districtGateway(150,-252,'ลิฟท์แก้ว','#477c54');
+// Signature clusters: Thai Prakan commercial row, Kheha housing courts, Lift Kaew market lane.
+for(let i=0;i<5;i++){
+ building(-235+i*20,-55,13,10,'ร้านค้าไทยประกัน',M.white,i%2?M.red:M.roof,'shop');
+}
+for(let i=0;i<4;i++){
+ house(-52+i*17,85,11,10,i%2?M.roof:M.red);
+ tree(-52+i*17+5,95,true);
+}
+for(let i=0;i<5;i++){
+ vendor(178+(i%2)*14,65+Math.floor(i/2)*13,'แผงตลาดลิฟท์แก้ว');
+}
+
 // roadside vendors and street furniture
 for(const [x,z] of [[-105,-90],[-35,-90],[105,-90],[175,-90],[-105,80],[0,80],[175,80],[-250,0]])vendor(x,z);
 for(let x=-260;x<=260;x+=35){extinguisher(x,-7);billboard(x+9,5,'โปรโมชันชุมชน');}
@@ -138,10 +193,17 @@ renderer.domElement.addEventListener('wheel',e=>{zoom=Math.max(.35,Math.min(2.8,
 document.querySelector('#zoom-in').onclick=()=>{zoom=Math.min(2.8,zoom*1.2);camera.zoom=zoom;camera.updateProjectionMatrix()};
 document.querySelector('#zoom-out').onclick=()=>{zoom=Math.max(.35,zoom/1.2);camera.zoom=zoom;camera.updateProjectionMatrix()};
 document.querySelector('#home-view').onclick=()=>{camera.position.set(0,360,0);camera.up.set(0,0,-1);camera.lookAt(0,0,0);zoom=1;camera.zoom=1;camera.updateProjectionMatrix()};
-document.querySelector('#save').onclick=()=>{localStorage.setItem('darkside-city-layout-v02',JSON.stringify({version:2,city:'Khaha Bangphil City',district:'อำเภอเคหะบางพลี',subcities:['ไทยประกัน','เคหะบางพลี','ลิฟท์แก้ว']}));status.textContent='บันทึกผังเมืองตั้งต้นแล้ว'};
-document.querySelector('#load').onclick=()=>{status.textContent='โหลดผังเมือง Khaha Bangphil City แล้ว'};
+document.querySelector('#save').onclick=()=>{
+ const snapshot={version:3,city:'KHAHA BANGPHIL CITY',district:'อำเภอเคหะบางพลี',subcities:['ไทยประกัน','เคหะบางพลี','ลิฟท์แก้ว'],transforms:objects.map(o=>({p:o.position.toArray(),r:o.rotation.toArray(),s:o.scale.toArray()}))};
+ localStorage.setItem('darkside-city-layout-v03',JSON.stringify(snapshot));status.textContent='บันทึกตำแหน่งวัตถุเมือง '+snapshot.transforms.length+' รายการแล้ว';
+};
+document.querySelector('#load').onclick=()=>{
+ const raw=localStorage.getItem('darkside-city-layout-v03');if(!raw){status.textContent='ยังไม่มีผังเมืองที่บันทึกไว้';return}
+ const snapshot=JSON.parse(raw);snapshot.transforms.forEach((t,i)=>{const o=objects[i];if(!o)return;o.position.fromArray(t.p);o.rotation.fromArray(t.r);o.scale.fromArray(t.s)});
+ status.textContent='โหลดผังเมืองสำเร็จ · '+snapshot.transforms.length+' วัตถุ';
+};
 document.querySelector('#district').onclick=()=>{status.textContent='อำเภอเคหะบางพลี · เมืองไทยประกัน · เมืองเคหะบางพลี · เมืองลิฟท์แก้ว'};
 function resize(){const w=mount.clientWidth,h=mount.clientHeight;camera.left=-90*w/Math.min(w,h);camera.right=90*w/Math.min(w,h);camera.top=90*h/Math.min(w,h);camera.bottom=-90*h/Math.min(w,h);camera.updateProjectionMatrix();renderer.setSize(w,h)}
 new ResizeObserver(resize).observe(mount);resize();
 let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;const speed=45*dt;if(keys.has('w'))spirit.position.z-=speed;if(keys.has('s'))spirit.position.z+=speed;if(keys.has('a'))spirit.position.x-=speed;if(keys.has('d'))spirit.position.x+=speed;renderer.render(scene,camera)}requestAnimationFrame(animate);
-status.textContent='KHAHA BANGPHIL CITY · 1 อำเภอ · 3 เมืองย่อย · '+objects.length+' วัตถุเมือง';
+status.textContent='KHAHA BANGPHIL CITY · 1 อำเภอ · 3 เมืองย่อย · '+objects.length+' วัตถุเมือง · คลองและสะพาน';
